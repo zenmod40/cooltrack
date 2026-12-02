@@ -2,7 +2,7 @@
 <module>
     <name>cooltrack</name>
     <displayName><![CDATA[CoolTrack]]></displayName>
-    <version><![CDATA[1.0.0]]></version>
+    <version><![CDATA[1.1.0]]></version>
     <description><![CDATA[Suivi e-commerce pour Matomo : pages vues, vues produit et catégorie, paniers et commandes, vers votre Matomo auto-hébergé.]]></description>
     <author><![CDATA[ZM40]]></author>
     <tab><![CDATA[analytics_stats]]></tab>

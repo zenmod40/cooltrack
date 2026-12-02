@@ -22,6 +22,13 @@ Le produit est identifié par son numéro PrestaShop partout, pour que vues, pan
 - **Aucun nom, aucune adresse e-mail, aucun identifiant client** n'est transmis.
 - L'exemption de consentement de la CNIL dépend aussi des réglages de votre Matomo (anonymisation des adresses IP, durée de conservation). Vérifiez-les avant de retirer Matomo de votre bandeau de consentement.
 
+## Avec CoolConsent
+
+Quand le module [CoolConsent](https://github.com/zenmod40/coolconsent) est actif, un réglage **« Avant l'accord du visiteur »** apparaît dans la configuration :
+
+- **Ne rien envoyer** (par défaut) : CoolConsent bloque le suivi, qui démarre quand le visiteur accepte Matomo.
+- **Mesurer sans cookie** : Matomo compte les visites, paniers et commandes dès la première page, sans cookie (`requireCookieConsent`). Ses cookies ne sont posés qu'après l'accord (`rememberCookieConsentGiven`) et sont effacés si le visiteur le retire (`forgetCookieConsentGiven`). Matomo reçoit tout de même l'adresse IP et le navigateur : n'activez cette mesure que si votre Matomo anonymise les adresses IP, n'utilise pas de User ID et limite la durée de conservation, et mentionnez-la dans votre politique de confidentialité.
+
 ## Compatibilité
 
 PrestaShop **1.7 → 9.x** · PHP **7.1+** · Aucune dépendance Composer. Matomo auto-hébergé, en https.

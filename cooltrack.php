@@ -24,7 +24,7 @@ class CoolTrack extends Module
     {
         $this->name = 'cooltrack';
         $this->tab = 'analytics_stats';
-        $this->version = '1.0.0';
+        $this->version = '1.1.0';
         $this->author = 'ZM40';
         $this->need_instance = 0;
         $this->bootstrap = true;
@@ -48,7 +48,7 @@ class CoolTrack extends Module
 
     public function uninstall()
     {
-        foreach (['COOLTRACK_URL', 'COOLTRACK_SITE_ID', 'ZM40_LASTCHECK_COOLTRACK', 'ZM40_LATEST_COOLTRACK'] as $cle) {
+        foreach (['COOLTRACK_URL', 'COOLTRACK_SITE_ID', 'COOLTRACK_CONSENT', 'ZM40_LASTCHECK_COOLTRACK', 'ZM40_LATEST_COOLTRACK'] as $cle) {
             Configuration::deleteByName($cle);
         }
 
@@ -68,6 +68,9 @@ class CoolTrack extends Module
             } else {
                 Configuration::updateValue('COOLTRACK_URL', $url);
                 Configuration::updateValue('COOLTRACK_SITE_ID', $siteId);
+                if (Tools::getIsset('COOLTRACK_CONSENT')) {
+                    Configuration::updateValue('COOLTRACK_CONSENT', Tools::getValue('COOLTRACK_CONSENT') === 'cookieless' ? 'cookieless' : 'wait');
+                }
                 $message = $this->displayConfirmation($this->l('Réglages enregistrés.'));
             }
         } elseif (Tools::isSubmit('submitCoolTrackNet')) {
@@ -102,18 +105,30 @@ class CoolTrack extends Module
 
     private function formulaireConfiguration()
     {
+        $inputs = [
+            ['type' => 'text', 'name' => 'COOLTRACK_URL', 'label' => $this->l('Adresse de Matomo'), 'required' => true,
+                'desc' => $this->l('L\'adresse de votre Matomo, en https. Exemple : https://stats.votre-domaine.fr/')],
+            ['type' => 'text', 'name' => 'COOLTRACK_SITE_ID', 'label' => $this->l('Numéro du site'), 'class' => 'fixed-width-sm', 'required' => true,
+                'desc' => $this->l('Dans Matomo : Administration, Sites web, Gérer. Le numéro est dans la colonne ID.')],
+        ];
+        // Le choix n'a de sens qu'avec CoolConsent : c'est lui qui recueille l'accord du visiteur
+        if (Module::isEnabled('coolconsent')) {
+            $inputs[] = ['type' => 'radio', 'name' => 'COOLTRACK_CONSENT', 'label' => $this->l('Avant l\'accord du visiteur'),
+                'values' => [
+                    ['id' => 'ct_consent_wait', 'value' => 'wait', 'label' => $this->l('Ne rien envoyer à Matomo : le suivi démarre quand le visiteur accepte')],
+                    ['id' => 'ct_consent_cookieless', 'value' => 'cookieless', 'label' => $this->l('Mesurer sans cookie : visites, paniers et commandes sont comptés, les cookies de Matomo ne sont posés qu\'après l\'accord')],
+                ],
+                'desc' => $this->l('CoolConsent est actif sur la boutique et recueille l\'accord pour Matomo. Sans cookie, Matomo reçoit tout de même l\'adresse IP et le navigateur du visiteur : n\'activez cette mesure que si votre Matomo anonymise les adresses IP, n\'utilise pas de User ID et limite la durée de conservation, et mentionnez-la dans votre politique de confidentialité.')];
+        }
+
         return $this->helper([['form' => [
             'legend' => ['title' => $this->l('Connexion à Matomo'), 'icon' => 'icon-cogs'],
-            'input' => [
-                ['type' => 'text', 'name' => 'COOLTRACK_URL', 'label' => $this->l('Adresse de Matomo'), 'required' => true,
-                    'desc' => $this->l('L\'adresse de votre Matomo, en https. Exemple : https://stats.votre-domaine.fr/')],
-                ['type' => 'text', 'name' => 'COOLTRACK_SITE_ID', 'label' => $this->l('Numéro du site'), 'class' => 'fixed-width-sm', 'required' => true,
-                    'desc' => $this->l('Dans Matomo : Administration, Sites web, Gérer. Le numéro est dans la colonne ID.')],
-            ],
+            'input' => $inputs,
             'submit' => ['title' => $this->l('Enregistrer'), 'name' => 'submitCoolTrackConfig'],
         ]]], [
             'COOLTRACK_URL' => (string) Configuration::get('COOLTRACK_URL'),
             'COOLTRACK_SITE_ID' => Configuration::get('COOLTRACK_SITE_ID') ?: '',
+            'COOLTRACK_CONSENT' => Configuration::get('COOLTRACK_CONSENT') === 'cookieless' ? 'cookieless' : 'wait',
         ], 'submitCoolTrackConfig');
     }
 
@@ -159,7 +174,9 @@ class CoolTrack extends Module
             return '';
         }
 
-        return self::buildScript($url, $siteId, $this->ecommerceCommands());
+        $cookieless = Configuration::get('COOLTRACK_CONSENT') === 'cookieless' && Module::isEnabled('coolconsent');
+
+        return self::buildScript($url, $siteId, $this->ecommerceCommands(), $cookieless);
     }
 
     /**
@@ -237,12 +254,18 @@ class CoolTrack extends Module
         return substr(hash_hmac('sha256', $reference, _COOKIE_KEY_), 0, 32);
     }
 
-    public static function buildScript($url, $siteId, array $commands)
+    /**
+     * @param bool $cookieless mesure sans cookie avant l'accord recueilli par CoolConsent : le script n'est pas
+     *                         bloqué (data-cc-linked), Matomo ne pose ses cookies qu'une fois Matomo autorisé
+     */
+    public static function buildScript($url, $siteId, array $commands, $cookieless = false)
     {
         // JSON_HEX_TAG empêche un nom de produit contenant </script> de casser la page
         $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE;
         $calls = array_merge(
             [['setTrackerUrl', $url . 'matomo.php'], ['setSiteId', (string) $siteId]],
+            // Sans effet si Matomo se souvient d'un accord (rememberCookieConsentGiven)
+            $cookieless ? [['requireCookieConsent']] : [],
             $commands,
             [['trackPageView'], ['enableLinkTracking']]
         );
@@ -253,7 +276,16 @@ class CoolTrack extends Module
         }
         $js .= "(function(){var d=document,g=d.createElement('script'),s=d.getElementsByTagName('script')[0];"
             . 'g.async=true;g.src=' . json_encode($url . 'matomo.js', $flags) . ";s.parentNode.insertBefore(g,s);})();\n";
+        if ($cookieless) {
+            // CoolConsent fait foi : sans accord en cours (refus, pas encore choisi, choix expiré), Matomo oublie
+            // l'accord retenu et efface ses cookies ; à l'accord, il le retient et pose ses cookies.
+            // ponytail: un accord expiré côté CoolConsent laisse partir une page vue avec cookie avant l'oubli ;
+            // passer la durée de CoolConsent à rememberCookieConsentGiven si ça devient un sujet
+            $js .= "(window.coolconsentReady=window.coolconsentReady||[]).push(function(c){"
+                . "if(c.has('matomo')!==true){_paq.push(['forgetCookieConsentGiven']);}"
+                . "c.on('matomo',function(){_paq.push(['rememberCookieConsentGiven']);},function(){_paq.push(['forgetCookieConsentGiven']);});});\n";
+        }
 
-        return "<script>\n" . $js . "</script>\n";
+        return '<script' . ($cookieless ? ' data-cc-linked="matomo"' : '') . ">\n" . $js . "</script>\n";
     }
 }

@@ -52,6 +52,8 @@
         <h4>{l s='Vie privée' mod='cooltrack'}</h4>
         <p>{l s='Les commandes partent avec un identifiant brouillé : Matomo ne peut pas relier une visite à une commande de la boutique. Aucun nom, aucune adresse e-mail, aucun identifiant client n\'est transmis.' mod='cooltrack'}</p>
         <p>{l s='L\'exemption de consentement de la CNIL dépend aussi des réglages de votre Matomo (anonymisation des adresses IP, durée de conservation). Vérifiez-les avant de retirer Matomo de votre bandeau de consentement.' mod='cooltrack'}</p>
+        <h4>{l s='Avec CoolConsent' mod='cooltrack'}</h4>
+        <p>{l s='Quand CoolConsent est actif, un réglage « Avant l\'accord du visiteur » apparaît dans la configuration. Par défaut, rien ne part vers Matomo tant que le visiteur n\'a pas accepté. En mesure sans cookie, Matomo compte les visites, paniers et commandes dès la première page, sans cookie ; ses cookies ne sont posés qu\'après l\'accord, et effacés si le visiteur le retire.' mod='cooltrack'}</p>
     </div>
 </div>
 

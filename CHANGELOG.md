@@ -3,6 +3,16 @@
 Toutes les évolutions notables du module sont listées ici.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [SemVer](https://semver.org/lang/fr/).
 
+## [1.1.0] — 2026-12-02
+
+### Ajouté
+
+- **Branchement sur CoolConsent** : quand CoolConsent est actif, un réglage « Avant l'accord du visiteur » choisit entre ne rien envoyer à Matomo avant l'accord (par défaut, comme avant) et mesurer sans cookie. Dans ce second mode, visites, paniers et commandes sont comptés dès la première page ; les cookies de Matomo ne sont posés qu'après l'accord du visiteur et sont effacés s'il le retire.
+
+### Amélioré
+
+- Pied de la configuration en anglais quand le back-office est dans une autre langue que le français (composant commun ZM40 1.5).
+
 ## [1.0.0] — 2026-10-11
 
 Première publication open source.
